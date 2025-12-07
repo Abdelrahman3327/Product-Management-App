@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Product Management App</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+
+        /* مربع شفاف حول العنوان */
+        .title-box {
+            text-align: center;
+            padding: 15px;
+            margin-bottom: 25px;
+            font-size: 26px;
+            font-weight: bold;
+            border: 2px solid #00000040;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.4);
+            backdrop-filter: blur(3px);
+        }
+
+        .container {
+            max-width: 700px;
+            margin: auto;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        form {
+            margin-bottom: 20px;
+            display: flex;
+            gap: 10px;
+        }
+
+        input {
+            flex: 1;
+            padding: 10px;
+            font-size: 16px;
+        }
+
+        /* زر إضافة المنتج - أخضر + أيقونة */
+        .add-btn {
+            background: #22c55e;
+            color: white;
+            border: none;
+            padding: 10px 16px;
+            font-size: 15px;
+            border-radius: 6px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .add-btn:hover {
+            background: #16a34a;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        th, td {
+            border-bottom: 1px solid #ddd;
+            padding: 12px;
+        }
+
+        th {
+            background: #eee;
+        }
+
+        .btn-edit {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 6px 10px;
+            cursor: pointer;
+            border-radius: 5px;
+        }
+
+        .btn-delete {
+            background: #E53935;
+            color: white;
+            border: none;
+            padding: 6px 10px;
+            cursor: pointer;
+            border-radius: 5px;
+        }
+
+    </style>
+</head>
+<body>
+
+<div class="title-box">
+    Product Management App
+</div>
+
+<div class="container">
+
+    <!-- FORM -->
+    <form id="productForm">
+        <input type="text" id="productName" placeholder="Enter product name" required>
+        <button type="submit" class="add-btn">➕ Add Product</button>
+    </form>
+
+    <!-- TABLE -->
+    <table>
+        <thead>
+            <tr>
+                <th>Product Name</th>
+                <th style="width: 140px;">Actions</th>
+            </tr>
+        </thead>
+        <tbody id="productTableBody">
+            <tr><td colspan="2">Loading...</td></tr>
+        </tbody>
+    </table>
+
+</div>
+
+<!-- Supabase JS -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js"></script>
+
+<script>
+    // Supabase connection - replace with your credentials
+    const { createClient } = supabase;
+    const supabaseUrl = 'https://vlccefcfxbtuinldnnso.supabase.co'; // Replace
+    const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZsY2NlZmNmeGJ0dWlubGRubnNvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjUxMjUxNTcsImV4cCI6MjA4MDcwMTE1N30.5t_MAuMrTMGXSNrPTC7mSMgvq8trRJFOpjEWJf_kgVU'; // Replace
+    const supabaseClient = createClient(supabaseUrl, supabaseKey);
+
+    const tableBody = document.getElementById("productTableBody");
+
+    // LOAD PRODUCTS
+    async function loadProducts() {
+        const { data, error } = await supabaseClient
+            .from("products")
+            .select("*")
+            .order("id", { ascending: true });
+
+        if (error) {
+            tableBody.innerHTML = `<tr><td colspan="2">Error loading products</td></tr>`;
+            return;
+        }
+
+        tableBody.innerHTML = "";
+
+        if (data.length === 0) {
+            tableBody.innerHTML = `<tr><td colspan="2">No products found</td></tr>`;
+            return;
+        }
+
+        data.forEach(product => {
+            const row = document.createElement("tr");
+            row.innerHTML = `
+                <td>${product.name}</td>
+                <td>
+                    <button class="btn-edit" onclick="editProduct(${product.id}, '${product.name}')">Edit</button>
+                    <button class="btn-delete" onclick="deleteProduct(${product.id})">Delete</button>
+                </td>
+            `;
+            tableBody.appendChild(row);
+        });
+    }
+
+    // ADD PRODUCT
+    document.getElementById("productForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+
+        const name = document.getElementById("productName").value.trim();
+        if (!name) return alert("Please enter a product name");
+
+        const { error } = await supabaseClient
+            .from("products")
+            .insert([{ name }]);
+
+        if (error) {
+            alert("Error adding product");
+            return;
+        }
+
+        document.getElementById("productName").value = "";
+        loadProducts();
+    });
+
+    // EDIT PRODUCT
+    async function editProduct(id, oldName) {
+        const newName = prompt("Edit product name:", oldName);
+        if (newName === null || newName.trim() === "") return;
+
+        const { error } = await supabaseClient
+            .from("products")
+            .update({ name: newName })
+            .eq("id", id);
+
+        if (error) {
+            alert("Error updating product");
+            return;
+        }
+
+        loadProducts();
+    }
+
+    // DELETE PRODUCT
+    async function deleteProduct(id) {
+        if (!confirm("Delete this product?")) return;
+
+        const { error } = await supabaseClient
+            .from("products")
+            .delete()
+            .eq("id", id);
+
+        if (error) {
+            alert("Error deleting product");
+            return;
+        }
+
+        loadProducts();
+    }
+
+    // Load on startup
+</script>
+
+</body>
+</html>
